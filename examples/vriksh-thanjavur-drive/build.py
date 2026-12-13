@@ -15,7 +15,7 @@ def F(n, s): return ImageFont.truetype(os.path.join(F4, n + ".ttf"), s)
 
 BG = (30, 23, 19); CREAM = (244, 232, 210); AMBER = (255, 150, 60); SOFT = (210, 196, 172)
 WIN_X, WIN_W = 80, 920  # film window
-SPEECH = 35.5
+SPEECH = 32.4
 
 # ---------------- grade + film helpers ----------------
 def grade(im):
@@ -157,14 +157,14 @@ def s_voice():
             h = window(fr, im, 250, t, 3); stamp(fr, WIN_X + WIN_W - 24, 250 + h - 70)
             if t < 3.2: fade_text(fr, big, W / 2, 140, t, .1, .7)
             fade_text(fr, lab, W / 2, 250 + h + 70, t, 2.6, .8)
-            if t > 27: fade_text(fr, end1, W / 2, 140, t, 27.5, 1.0)
+            if t > 24: fade_text(fr, end1, W / 2, 140, t, 24.5, 1.0)
             light_leak(fr, max(0, 1 - t / .45) * .9 + max(0, (t - (d - .5)) / .5) * .9)
             yield fr
     return d, gen
 
 def s_hand():
     d = 9.0; VW, VH = 1000, 1456
-    segs = [(36.8, 4.3, (0, 275, 1000, 1335)), (43.3, 4.7, (0, 45, 1000, 1335))]
+    segs = [(32.9, 4.3, (0, 275, 1000, 1335)), (39.6, 4.7, (0, 45, 1000, 1335))]
     clips = []
     for ss, dd, box in segs:
         raw = subprocess.run(["ffmpeg", "-loglevel", "quiet", "-ss", str(ss), "-t", str(dd), "-i", os.path.join(HERE, "clean.mov"),
