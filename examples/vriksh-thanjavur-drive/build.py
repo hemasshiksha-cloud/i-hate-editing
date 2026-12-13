@@ -162,6 +162,28 @@ def s_voice():
             yield fr
     return d, gen
 
+def s_hand():
+    d = 9.0; VW, VH = 1000, 1456
+    segs = [(36.8, 4.3, (0, 275, 1000, 1335)), (43.3, 4.7, (0, 45, 1000, 1335))]
+    clips = []
+    for ss, dd, box in segs:
+        raw = subprocess.run(["ffmpeg", "-loglevel", "quiet", "-ss", str(ss), "-t", str(dd), "-i", os.path.join(HERE, "clean.mov"),
+                              "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True).stdout
+        n = len(raw) // (VW * VH * 3)
+        clips.append([Image.frombytes("RGB", (VW, VH), raw[k * VW * VH * 3:(k + 1) * VW * VH * 3]).crop(box) for k in range(n)])
+    t1 = text("handed over with love.", F("corm_i", 96), CREAM)
+    t2 = text("100 herbal napkins for the girls", F("courier", 38), SOFT)
+    cut = segs[0][1]
+    def draw(t):
+        fr = film_bg(t + 38)
+        if t < cut: im = clips[0][min(int(t * FPS), len(clips[0]) - 1)]; y0 = 420
+        else: im = clips[1][min(int((t - cut) * FPS), len(clips[1]) - 1)]; y0 = 360
+        h = window(fr, im, y0, t, 4); stamp(fr, WIN_X + WIN_W - 24, y0 + h - 70)
+        fade_text(fr, t1, W / 2, 200, t, .3); fade_text(fr, t2, W / 2, y0 + h + 70, t, 1.0)
+        light_leak(fr, max(0, 1 - t / .45) * .9 + max(0, 1 - abs(t - cut) / .25) * .8 + max(0, (t - (d - .5)) / .5) * .9)
+        return fr
+    return d, draw
+
 def s_end():
     d = 4.4
     lg = Image.open(LOGO).convert("RGB").resize((640, 636), Image.LANCZOS)
@@ -170,14 +192,14 @@ def s_end():
     l1 = text("every girl deserves comfort.", F("corm_i", 84), CREAM)
     hd = text("@vrikshherbalsanitarynapkins", F("courier", 40), SOFT)
     def draw(t):
-        fr = film_bg(t + 42); a = ease_out(prog(t, .2, 1.0))
+        fr = film_bg(t + 51); a = ease_out(prog(t, .2, 1.0))
         place(fr, logo, W / 2, 820, scale=.96 + .04 * a, alpha=a)
         fade_text(fr, l1, W / 2, 1260, t, .9); fade_text(fr, hd, W / 2, 1370, t, 1.5)
         light_leak(fr, max(0, 1 - t / .5) * .9)
         return fr
     return d, draw
 
-SCENES = [s_open, s_wide, s_voice, s_end]
+SCENES = [s_open, s_wide, s_voice, s_hand, s_end]
 
 def render(i):
     d, draw = SCENES[i](); n = int(round(d * FPS)); path = os.path.join(CL, f"{i:02d}.mp4")
@@ -190,11 +212,11 @@ def render(i):
     enc.stdin.close(); enc.wait(); return i, d
 
 def assemble():
-    durs = [3.6, 3.0, SPEECH, 4.4]; starts = np.cumsum([0] + durs[:-1]).tolist(); total = sum(durs)
-    json.dump(dict(total=total, bpm=72, duck=[[starts[2] + .2, starts[3] - .3]], swells=[starts[1] + .3, starts[3] + .8],
-                   chimes=[starts[3] + .3]), open(os.path.join(WORK, "timeline.json"), "w"))
+    durs = [3.6, 3.0, SPEECH, 9.0, 4.4]; starts = np.cumsum([0] + durs[:-1]).tolist(); total = sum(durs)
+    json.dump(dict(total=total, bpm=72, duck=[[starts[2] + .2, starts[3] - .3]], swells=[starts[1] + .3, starts[3] + 1.5, starts[4] + .8],
+                   chimes=[starts[4] + .3]), open(os.path.join(WORK, "timeline.json"), "w"))
     subprocess.run([sys.executable, "/home/user/i-hate-editing/.claude/skills/handmade-edit/scripts/piano_score.py", WORK], check=True)
-    lst = os.path.join(WORK, "list.txt"); open(lst, "w").write("".join(f"file 'clips/{i:02d}.mp4'\n" for i in range(4)))
+    lst = os.path.join(WORK, "list.txt"); open(lst, "w").write("".join(f"file 'clips/{i:02d}.mp4'\n" for i in range(5)))
     out = os.path.join(WORK, "Vriksh_Thanjavur_Drive_9x16.mp4"); ms = int(starts[2] * 1000)
     fc = (f"[2:a]atrim=0:{SPEECH},asetpts=PTS-STARTPTS,highpass=f=100,afftdn=nf=-25,acompressor=threshold=0.1:ratio=3:attack=5:release=120:makeup=2,"
           f"loudnorm=I=-16:TP=-2,afade=t=in:d=0.3,afade=t=out:st={SPEECH - .6}:d=0.6,adelay={ms}|{ms},apad[voice];"
@@ -208,7 +230,7 @@ def assemble():
 
 if __name__ == "__main__":
     if sys.argv[1] == "render":
-        idx = [int(x) for x in sys.argv[2:]] or [0, 1, 2, 3]
+        idx = [int(x) for x in sys.argv[2:]] or [0, 1, 2, 3, 4]
         with mp.get_context("fork").Pool(4) as p:
             for i, d in p.imap_unordered(render, idx): print("scene", i, flush=True)
     else: assemble()
